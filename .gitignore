@@ -1,2 +1,4 @@
 node_modules/
 .acde/
+app/node_modules/
+data/

@@ -1,0 +1,26 @@
+/* Dopame-only additions. The upstream stylesheet is unchanged. */
+.acde-nav {
+  padding-bottom: 0;
+  margin-top: 18px;
+}
+.acde-nav .btn {
+  margin-right: 6px;
+}
+.acde-nav .btn.active {
+  background: #0275d8;
+  border-color: #0275d8;
+  color: #fff;
+}
+#acdeOpenInput {
+  max-width: 100%;
+}
+#acdeTable td {
+  vertical-align: middle;
+}
+.acde-sr {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+}
