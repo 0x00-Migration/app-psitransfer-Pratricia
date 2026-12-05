@@ -78,7 +78,14 @@ Bootstrap-like stylesheet.
    show “Saved to Downloads: …”. If `acde:fs` is missing it falls back to the
    original anchor download. A 410 response shows the one-time/expired message
    and hides the file panel.
-8. **QR button** disabled (`disableQrCode: true`) instead of fixing the
+8. **Drag & drop** (`app/src/Upload/Files.vue`): upstream used the `drag-drop`
+   package, whose `processEntry(item.webkitGetAsEntry())` throws when Dopame
+   returns `null` (`entry.isFile`). The component now installs the same
+   full-screen `.drag` class/listeners itself: `dataTransfer.files` first, then
+   null-guarded `items.getAsFile()` and `webkitGetAsEntry()`, dispatching the
+   same `upload/addFiles` action as the file picker. Directories and null
+   entries are skipped, never thrown.
+9. **QR button** disabled (`disableQrCode: true`) instead of fixing the
    `window.open(blob:)` flow; it is not part of the required features.
 
 The original upload progress, file rows, comments, settings, password field,
@@ -109,6 +116,8 @@ Dopame app installation, so no upstream data is present.
 - [x] `acdev build`
 - [x] `acdev test` — 4 tests, twice
 - [x] manual multi-file upload with progress
+- [x] drag & drop through `acdev drop ... --at 400,420`, then upload
+- [x] file picker still works after the drop-handler change
 - [x] single file and ZIP saved to Dopame Downloads with expected bytes
 - [x] password refused without/with wrong password, accepted with the right one
 - [x] one-time download then 410 on the link and JSON

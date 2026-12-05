@@ -45,6 +45,9 @@ only the dependencies in `package.json` (Pug, fflate, tar-stream).
 
 1. **发送 / Send** — drop files or click the picker. Select several files if
    you want. Each file shows its own progress and the page shows the total.
+   Drag & drop uses the standard `dataTransfer.files` list first; if the runtime
+   supplies an item whose `webkitGetAsEntry()` is null, it is skipped instead of
+   throwing.
 2. Choose **Retention** and, optionally, a **Password** (提取码).
 3. Click **upload**. When it completes, the page shows
    `psitransfer://<sid>` and an **Open** button that opens the download page in
@@ -111,6 +114,12 @@ Limits: 512 MiB per file, 2 GiB per bucket.
   the download is streamed through `acde:fs` into the **Downloads** folder; if
   `acde:fs` is unavailable it falls back to the original browser download
   path. A green “Saved to Downloads: …” line confirms the saved name.
+- **Drag & drop**: upstream's `drag-drop` package calls
+  `item.webkitGetAsEntry()` and then reads `entry.isFile`; Dopame can return
+  `null` for that entry. `Files.vue` now owns the drop listener: it reads
+  `dataTransfer.files` first, then null-guarded `items.getAsFile()` /
+  `webkitGetAsEntry()`, and dispatches the same `upload/addFiles` action as the
+  file picker. The original full-screen `.drag` drop helper and class are kept.
 - **Password hashing**: Bun's built-in Argon2id (`Bun.password`), with a
   scrypt fallback for a Node-hosted development backend. `@node-rs/argon2` is
   not used, so there is no Linux native package to ship.
@@ -164,6 +173,10 @@ Limits: 512 MiB per file, 2 GiB per bucket.
   one-time bucket returned 410 after the first download; stopped `acdev dev`,
   started it again, and all four test buckets were still listed with their
   original active/used/password status and files still downloadable.
+- Manual drag & drop: `acdev drop psitransfer <file> --at 400,420` added the
+  file to the upload list; clicking **upload** then produced the normal
+  `psitransfer://` link and a 201 + PATCH sequence. Page console stayed empty
+  (no `isFile` error), and the file picker still works after the change.
 
 ## License and attribution
 

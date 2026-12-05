@@ -9,9 +9,13 @@ async function setInput(app: any, selector: string, value: string) {
   await app.evaluate(script)
 }
 
-async function uploadFiles(app: any, files: string[], options: { password?: string; retention?: string } = {}) {
+async function uploadFiles(app: any, files: string[], options: { password?: string; retention?: string; drop?: string[] } = {}) {
   await app.getByRole('button', { name: 'Drop your files here' }).click()
   await expect(app.locator('tbody tr')).toHaveCount(files.length)
+  if (options.drop) {
+    for (const file of options.drop) await app.drop(file, { x: 400, y: 420 })
+    await expect(app.locator('tbody tr')).toHaveCount(files.length + options.drop.length)
+  }
   if (options.password) await setInput(app, '#password', options.password)
   if (options.retention) await app.locator('select').selectOption(options.retention)
   await app.getByRole('button', { name: 'upload', exact: true }).click()
@@ -23,8 +27,8 @@ async function uploadFiles(app: any, files: string[], options: { password?: stri
 test('uploads multiple files with progress, opens the download page and saves a ZIP', async ({ app, acde }) => {
   const a = join(fixtures, 'alpha.txt')
   const b = join(fixtures, 'beta.txt')
-  await acde.chooseFiles([a, b])
-  const sid = await uploadFiles(app!, [a, b])
+  await acde.chooseFiles([a])
+  const sid = await uploadFiles(app!, [a], { drop: [b] })
   expect(sid).toMatch(/^[a-z0-9]{6,32}$/)
 
   await app!.getByRole('link', { name: 'Open', exact: true }).click()
