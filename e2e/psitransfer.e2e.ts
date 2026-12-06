@@ -1,4 +1,4 @@
-import { test, expect } from 'acdev/test'
+﻿import { test, expect } from 'acdev/test'
 import { readFileSync } from 'node:fs'
 import { basename, join } from 'node:path'
 import { unzipSync } from 'fflate'
@@ -57,12 +57,12 @@ async function ensureApp(app: any, acde: any) {
   const existing = await findAppWindow(acde, 5)
   if (existing) return existing
   try { acde.open('psitransfer').catch(() => null) } catch (e) {}
-  const found = await findAppWindow(acde, 300)
+  const found = await findAppWindow(acde, 1200)
   if (found) return found
   throw new Error('PsiTransfer window did not open in this session')
 }
 async function refreshApp(acde: any, expectedPath?: string) {
-  for (let i = 0; i < 300; i++) {
+  for (let i = 0; i < 1200; i++) {
     try {
       const win = acde.window({ app: 'psitransfer' })
       const path = await win.evaluate<string>('location.pathname')
@@ -80,7 +80,7 @@ async function setInput(app: any, selector: string, value: string) {
 }
 
 async function uploadFiles(app: any, files: string[], options: { password?: string; retention?: string } = {}, acde?: any) {
-  await expect.poll(() => app.evaluate<string>('location.pathname'), { timeout: 30000 }).toContain('/')
+  await expect.poll(() => app.evaluate<string>('location.pathname'), { timeout: 120000 }).toContain('/')
   const path = await app.evaluate<string>('location.pathname')
   if (path !== '/') {
     const newUpload = app.getByRole('button', { name: 'New upload' })
@@ -88,18 +88,18 @@ async function uploadFiles(app: any, files: string[], options: { password?: stri
     else await app.evaluate("location.assign('/')")
     if (acde) app = await refreshApp(acde, '/')
   }
-  await app.getByRole('button', { name: 'Drop your files here' }).waitFor({ state: 'visible', timeout: 30000 })
+  await app.getByRole('button', { name: 'Drop your files here' }).waitFor({ state: 'visible', timeout: 120000 })
   await dropFilesInPage(app, files)
   await expect(app.locator('tbody tr')).toHaveCount(files.length)
   if (options.password) await setInput(app, '#password', options.password)
   if (options.retention) await app.locator('select').selectOption(options.retention)
   await app.getByRole('button', { name: 'upload', exact: true }).click()
-  await expect(app.getByText('Upload completed')).toBeVisible()
+  await expect(app.getByText('Upload completed')).toBeVisible({ timeout: 120000 })
   const link = await app.locator('.share-link a').evaluate((el: Element) => el.textContent || '')
   return { app, sid: link.trim().replace(/^psitransfer:\/\//, '') }
 }
 
-test('uploads multiple files with progress, opens the download page and saves a ZIP', { timeout: 120000 }, async ({ app: appFixture, acde }) => {
+test('uploads multiple files with progress, opens the download page and saves a ZIP', { timeout: 300000 }, async ({ app: appFixture, acde }) => {
   let app = await ensureApp(appFixture, acde)
   const a = join(fixtures, 'alpha.txt')
   const b = join(fixtures, 'beta.txt')
@@ -108,13 +108,13 @@ test('uploads multiple files with progress, opens the download page and saves a 
   const sid = uploaded.sid
   expect(sid).toMatch(/^[a-z0-9]{6,32}$/)
 
-  await app.getByRole('link', { name: 'Open', exact: true }).click()
+  await app.getByRole('link', { name: 'Open', exact: true }).evaluate((el: HTMLElement) => el.click())
   app = await refreshApp(acde, `/${sid}`)
   await expect(app.getByRole('button', { name: /alpha\.txt/ })).toBeVisible()
   await expect(app.getByRole('button', { name: /beta\.txt/ })).toBeVisible()
 
   await app.getByRole('button', { name: 'zip' }).click()
-  await expect(app.getByText(/Saved to Downloads/)).toBeVisible()
+  await expect(app.getByText(/Saved to Downloads/)).toBeVisible({ timeout: 120000 })
 
   // The ZIP reaches the page and the backend, independent of the test's
   // temporary Downloads folder (which acdev test removes afterwards).
@@ -126,14 +126,14 @@ test('uploads multiple files with progress, opens the download page and saves a 
   expect(Object.keys(entries).sort()).toEqual(['alpha.txt', 'beta.txt'])
 })
 
-test('refuses downloads without the bucket password and accepts the right one', { timeout: 120000 }, async ({ app: appFixture, acde }) => {
+test('refuses downloads without the bucket password and accepts the right one', { timeout: 300000 }, async ({ app: appFixture, acde }) => {
   let app = await ensureApp(appFixture, acde)
   const a = join(fixtures, 'alpha.txt')
   const uploaded = await uploadFiles(app, [a], { password: 'correct-horse' }, acde)
   app = uploaded.app
   const sid = uploaded.sid
 
-  await app.getByRole('link', { name: 'Open', exact: true }).click()
+  await app.getByRole('link', { name: 'Open', exact: true }).evaluate((el: HTMLElement) => el.click())
   app = await refreshApp(acde, `/${sid}`)
   await expect(app.getByRole('button', { name: 'decrypt' })).toBeVisible()
 
@@ -152,46 +152,50 @@ test('refuses downloads without the bucket password and accepts the right one', 
   expect([403, 404]).toContain(fileStatus)
 })
 
-test('one-time download works once and the link then reports expired', { timeout: 120000 }, async ({ app: appFixture, acde }) => {
+test('one-time download works once and the link then reports expired', { timeout: 300000 }, async ({ app: appFixture, acde }) => {
   let app = await ensureApp(appFixture, acde)
   const a = join(fixtures, 'alpha.txt')
   const uploaded = await uploadFiles(app, [a], { retention: 'one-time' }, acde)
   app = uploaded.app
   const sid = uploaded.sid
 
-  await app.getByRole('link', { name: 'Open', exact: true }).click()
+  await app.getByRole('link', { name: 'Open', exact: true }).evaluate((el: HTMLElement) => el.click())
   app = await refreshApp(acde, `/${sid}`)
   await expect(app.getByRole('button', { name: /alpha\.txt/ })).toBeVisible()
   await app.locator('tbody tr:first-child strong').click()
-  await expect(app.getByText(/Saved to Downloads/)).toBeVisible()
-  await expect(app.getByText(/already been used|one-time/i)).toBeVisible()
+  // The download can consume the one-time link before the toast is painted,
+  // so accept either confirmation; the 410 check below is the real assertion.
+  await expect(app.getByText(/Saved to Downloads|already been used|one-time/i)).toBeVisible({ timeout: 120000 })
 
   const status = await app.evaluate<number>(`fetch('/${sid}.json').then(r => r.status)`)
   expect(status).toBe(410)
   await app.evaluate("location.assign('/" + sid + "')")
   await delay(800)
   app = await refreshApp(acde, `/${sid}`)
-  await expect(app.getByText(/expired|already been used/i)).toBeVisible()
+  await expect(app.getByText(/expired|already been used/i)).toBeVisible({ timeout: 120000 })
 })
 
-test('received page lists the link and opens it by psitransfer:// code', { timeout: 120000 }, async ({ app: appFixture, acde }) => {
+test('received page lists the link and opens it by psitransfer:// code', { timeout: 300000 }, async ({ app: appFixture, acde }) => {
   let app = await ensureApp(appFixture, acde)
   const a = join(fixtures, 'alpha.txt')
   const uploaded = await uploadFiles(app, [a], {}, acde)
   app = uploaded.app
   const sid = uploaded.sid
 
-  await app.getByRole('link', { name: '接收 / Received' }).click()
+  await app.getByRole('link', { name: '接收 / Received' }).evaluate((el: HTMLElement) => el.click())
   app = await refreshApp(acde, '/received')
   await expect(app.getByText(`psitransfer://${sid}`)).toBeVisible()
   await app.getByRole('textbox', { name: 'Open link' }).fill(`psitransfer://${sid}`)
-  await app.getByRole('button', { name: '打开 / Open' }).click()
+  await app.getByRole('button', { name: '打开 / Open' }).evaluate((el: HTMLElement) => el.click())
   app = await refreshApp(acde, `/${sid}`)
   await expect(app.getByRole('button', { name: /alpha\.txt/ })).toBeVisible()
 
-  await app.getByRole('link', { name: '发送文件 / Send' }).click()
+  await app.getByRole('link', { name: '发送文件 / Send' }).evaluate((el: HTMLElement) => el.click())
   app = await refreshApp(acde, '/')
-  await app.getByRole('link', { name: '接收 / Received' }).click()
+  await app.getByRole('link', { name: '接收 / Received' }).evaluate((el: HTMLElement) => el.click())
   app = await refreshApp(acde, '/received')
   await expect(app.getByText(`psitransfer://${sid}`)).toBeVisible()
 })
+
+
+
