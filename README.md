@@ -9,13 +9,19 @@ are kept. Only the backend was replaced (Express + tusboy → a Bun `fetch`
 handler) and a small Dopame entry layer was added. See
 [MIGRATION_PLAN.md](MIGRATION_PLAN.md) for the precise differences.
 
+## Install on Dopame OS (acceptance)
+
+Install the app package built from this repository, then open **PsiTransfer** from the app list. At runtime no `bun install`, `acdev build`, config edits or manual dependency steps are needed; the frontend build, backend and bundled programs are inside the package.
+
+The source-build steps below are only for development and for reproducing the package.
+
 ## Requirements
 
 - Dopame OS with **acdev 1.2.3** (contract level 1)
 - **Bun 1.4.5** (the app backend runs on Bun)
 - No database, no external service, no network access at runtime
 
-## Install
+## Build from source (development)
 
 From this repository, on the machine where Dopame OS runs:
 
@@ -85,6 +91,16 @@ app keeps uploads, passwords, one-time state and expiry state. Deleting the
 folder is the only way to erase the app's data.
 
 Limits: 512 MiB per file, 2 GiB per bucket.
+
+## Services and communication
+
+- Bundled with the app: none beyond the app's own backend and static assets.
+- Installed on the machine: none.
+- Backend: one Bun `fetch` handler on the app's private Dopame socket; the page uses same-origin `/api` and file routes.
+
+## AI tools used
+
+Migration, code changes, tests and documentation were assisted by the OpenCode coding agent (DeepSeek V4.1 Flash). No unpublished upstream development documents were shared with external AI tools.
 
 ## Differences from upstream PsiTransfer v2.4.6
 
@@ -156,6 +172,14 @@ Limits: 512 MiB per file, 2 GiB per bucket.
 - `acdev dev` host sessions on Windows do not support the browser's page
   download API (`page.download is not supported in this session`); the
   `acde:fs` path is what is used and tested.
+
+## Core feature verification steps
+
+1. **Multi-file upload with progress**: open Send, choose two small files (or drop them), confirm each file shows progress and the total, click upload, see `Upload completed` and a `psitransfer://<sid>` link.
+2. **Single file and ZIP download**: click Open, click a file row and confirm `Saved to Downloads: <name>` and the saved bytes match; click zip and confirm the ZIP contains all files.
+3. **Password**: upload with a password, reopen the link, confirm the file list is hidden; a wrong password shows `Access denied!`; the correct password shows the files and downloads work.
+4. **One-time link**: upload with retention `one-time`, open the link, download once; reopen the link and confirm it reports expired (HTTP 410).
+5. **Persistence**: fully quit the app, reopen, open Received, and confirm the bucket, status and files are still there.
 
 ## Verification performed
 
