@@ -114,9 +114,14 @@ Dopame app installation, so no upstream data is present.
 - [x] `bun install --frozen-lockfile`
 - [x] `acdev check --platform linux`
 - [x] `acdev build`
-- [x] `acdev test` — 4 tests, twice
+- [x] `acdev test` — 4 tests, twice on the host (uploads injected with
+      `File`/`DataTransfer` drop events, not the host-only `acde.chooseFiles`)
+- [x] `acdev test --vm --workers 1` — 4/4 in the Dopame OS guest; the test
+      re-acquires the window after every navigation because guest window ids
+      change
 - [x] manual multi-file upload with progress
 - [x] drag & drop through `acdev drop ... --at 400,420`, then upload
+- [x] e2e drag & drop through injected `DataTransfer` events
 - [x] file picker still works after the drop-handler change
 - [x] single file and ZIP saved to Dopame Downloads with expected bytes
 - [x] password refused without/with wrong password, accepted with the right one

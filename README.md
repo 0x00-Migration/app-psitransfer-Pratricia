@@ -165,8 +165,11 @@ Limits: 512 MiB per file, 2 GiB per bucket.
 - A clean clone with only the committed files builds with
   `bun install --frozen-lockfile` + `acdev build` (no `app/node_modules` and no
   frontend rebuild needed).
-- `acdev test` → 4 e2e tests pass (upload/progress/ZIP, password refusal and
-  unlock, one-time expiry, Received/open-link); run twice.
+- `acdev test` → 4 e2e tests pass on the host, and
+  `acdev test --vm --workers 1` → 4/4 in the Dopame OS guest. The uploads in
+  the e2e file are injected as standard `File` / `DataTransfer` drop events,
+  because `acde.chooseFiles()` is host-window-only. The test re-acquires the
+  guest window after every navigation because the VM changes its window id.
 - Manual Dopame runtime checks: multiple files uploaded with progress; single
   file and ZIP saved into Downloads with the expected bytes; password-protected
   bucket refused both the JSON and a direct file request without the token;
